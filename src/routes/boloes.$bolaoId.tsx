@@ -98,13 +98,15 @@ function DetalheBolao() {
   const comprarCotas = useServerFn(comprarCotasBolao);
   const retomarReserva = useServerFn(buscarReservaBolao);
   const [activeTab, setActiveTab] = useState(tab);
+  const [modoCompra, setModoCompra] = useState<"comprar" | "reservar">("comprar");
+  const [escolhaCompraAberta, setEscolhaCompraAberta] = useState(tab === "comprar");
   const queryClient = useQueryClient();
 
   const [form, setForm] = useState({ nome: "", celular: "", cotas: 1 });
   const [sucesso, setSucesso] = useState<{ ref: string; total: number; pix?: any } | null>(null);
   const [pendencias, setPendencias] = useState<{
     reservas: { id: string; codigoReferencia: string; quantidadeCotas: number; valorTotal: number }[];
-    compra: { bolaoId: string; nome: string; celular: string; cotas: number };
+    compra: { bolaoId: string; nome: string; celular: string; cotas: number; modo: "comprar" | "reservar" };
   } | null>(null);
   const comprovanteRef = useRef<HTMLDivElement>(null);
   const [agoraMs, setAgoraMs] = useState<number | null>(null);
@@ -133,6 +135,12 @@ function DetalheBolao() {
       setForm({ nome: payload.nome, celular: payload.celular, cotas: res.quantidadeCotas });
       queryClient.invalidateQueries({ queryKey: ["bolao", bolaoId] });
       queryClient.invalidateQueries({ queryKey: ["bolao-participantes", bolaoId] });
+      if (res.somenteReserva) {
+        setSucesso(null);
+        setActiveTab("participantes");
+        toast.success("Reserva registrada! Seu nome está na lista como Reservado. Nenhum PIX foi gerado.");
+        return;
+      }
       setSucesso({ ref: res.codigoReferencia, total: res.valorTotal, pix: res.pix });
       toast.success("Reserva realizada! Siga as instruções para pagamento.");
     },
@@ -140,7 +148,7 @@ function DetalheBolao() {
   });
 
   const mutationRetomar = useMutation({
-    mutationFn: (codigo: string) => retomarReserva({ data: { codigo, bolaoId } }),
+    mutationFn: (codigo: string) => retomarReserva({ data: { codigo, bolaoId, gerarPix: true } }),
     onSuccess: (reserva) => {
       setPendencias(null);
       setForm({ nome: reserva.nome_completo, celular: reserva.celular, cotas: reserva.quantidade_cotas });
@@ -375,6 +383,21 @@ function DetalheBolao() {
         {processandoReserva && <p role="status" className="text-center text-sm text-muted-foreground">Processando, aguarde...</p>}
       </AlertDialogContent>
     </AlertDialog>
+    <AlertDialog open={escolhaCompraAberta} onOpenChange={setEscolhaCompraAberta}>
+      <AlertDialogContent className="bolao-experience min-h-0 max-h-[90dvh] w-[calc(100%-2rem)] overflow-y-auto rounded-lg" style={{ "--bolao-accent": cfg.corEscura } as CSSProperties}>
+        <AlertDialogHeader>
+          <AlertDialogTitle>Comprar cota ou fazer reserva?</AlertDialogTitle>
+          <AlertDialogDescription>Escolha como deseja participar deste bolão.</AlertDialogDescription>
+        </AlertDialogHeader>
+        <Button className="h-auto min-h-12 whitespace-normal" onClick={() => { setModoCompra("comprar"); setActiveTab("comprar"); setEscolhaCompraAberta(false); }}>
+          <CreditCard className="h-5 w-5 shrink-0" /> Comprar cota e pagar com PIX
+        </Button>
+        <Button variant="outline" className="h-auto min-h-12 whitespace-normal" onClick={() => { setModoCompra("reservar"); setActiveTab("comprar"); setEscolhaCompraAberta(false); }}>
+          <ClipboardList className="h-5 w-5 shrink-0" /> Apenas fazer reserva, sem gerar PIX
+        </Button>
+        <Button variant="ghost" onClick={() => setEscolhaCompraAberta(false)}>Voltar</Button>
+      </AlertDialogContent>
+    </AlertDialog>
     <PublicHeader showSearch />
     <main className="mx-auto max-w-7xl px-4 py-5 md:px-6 md:py-8">
       <div className="flex justify-between items-center mb-6">
@@ -526,7 +549,7 @@ function DetalheBolao() {
             </p>
           </div>
 
-          <Tabs id="bolao-abas" value={activeTab} onValueChange={setActiveTab} className="bolao-shell w-full scroll-mt-4 p-4 sm:p-5">
+          <Tabs id="bolao-abas" value={activeTab} onValueChange={(valor) => { if (valor === "comprar") setEscolhaCompraAberta(true); else setActiveTab(valor); }} className="bolao-shell w-full scroll-mt-4 p-4 sm:p-5">
             <section className="bolao-actions" aria-labelledby="bolao-actions-title">
               <div className="bolao-actions-heading">
                 <Users aria-hidden="true" />
@@ -545,7 +568,7 @@ function DetalheBolao() {
                   { value: "conferir", title: "Conferir", caption: "Ver resultados e prêmios", Icon: SearchCheck },
                   { value: "reserva", title: "Ver reserva", caption: "Consultar cotas reservadas", Icon: ClipboardList },
                 ].map(({ value, title, caption, Icon }) => (
-                  <TabsTrigger key={value} className="bolao-menu-item" value={value}>
+                  <TabsTrigger key={value} className="bolao-menu-item" value={value} onClick={(event) => { if (value === "comprar") { event.preventDefault(); setEscolhaCompraAberta(true); } }}>
                     <Icon className="bolao-menu-icon" aria-hidden="true" />
                     <span className="bolao-menu-copy"><span>{title}</span><span className="bolao-menu-caption">{caption}</span><span className="bolao-menu-selected"><span aria-hidden="true">●</span> Selecionado</span></span>
                     <ChevronRight className="bolao-menu-arrow" aria-hidden="true" />
@@ -557,7 +580,8 @@ function DetalheBolao() {
             <TabsContent value="comprar" className="mt-4">
               <div className="bolao-stat-strip mx-auto max-w-2xl p-5 sm:p-7">
                 <div className="mb-6 flex items-center">
-                  <h2 className="flex items-center gap-3 text-xl font-black sm:text-2xl"><span className="grid h-10 w-10 place-items-center rounded-full bg-primary text-primary-foreground"><TicketCheck className="h-5 w-5" /></span>Comprar Cotas</h2>
+                  <h2 className="flex items-center gap-3 text-xl font-black sm:text-2xl"><span className="grid h-10 w-10 place-items-center rounded-full bg-primary text-primary-foreground"><TicketCheck className="h-5 w-5" /></span>{modoCompra === "reservar" ? "Reservar Cotas" : "Comprar Cotas"}</h2>
+                  <Button type="button" variant="ghost" size="sm" className="ml-auto" onClick={() => setEscolhaCompraAberta(true)}>Alterar opção</Button>
                 </div>
 
                 {vendasEncerradas ? (
@@ -566,7 +590,7 @@ function DetalheBolao() {
                     <p className="mt-1 text-sm">{prazoEncerrado || ['encerrado', 'sorteado', 'conferido'].includes(bolao.status) || dataSorteioPassada ? "Este bolão não aceita mais novas participações." : "Todas as cotas já foram vendidas. Fique atento para os próximos lançamentos!"}</p>
                   </div>
                 ) : (
-                  <form className="space-y-5" onSubmit={(event) => { event.preventDefault(); if (!processandoReserva) mutation.mutate({ bolaoId, ...form }); }}>
+                  <form className="space-y-5" onSubmit={(event) => { event.preventDefault(); if (!processandoReserva) mutation.mutate({ bolaoId, ...form, modo: modoCompra }); }}>
                     {bolao.cotas_disponiveis <= 0 && <p className="rounded-lg bg-muted p-3 text-sm">Todas as cotas estão ocupadas. Se você já reservou, informe seu nome e telefone para recuperar o pagamento ou substituir sua reserva.</p>}
                     <fieldset disabled={processandoReserva} className="space-y-5">
                     <div className="space-y-2">
@@ -590,8 +614,8 @@ function DetalheBolao() {
                       <div className="flex justify-between text-sm text-muted-foreground"><span>Subtotal ({form.cotas}x)</span><span>{formatBRL(form.cotas * bolao.valor_cota)}</span></div>
                       <div className="flex justify-between border-t border-border pt-3 text-lg font-black"><span>Total a pagar</span><span className="text-primary">{formatBRL(form.cotas * bolao.valor_cota)}</span></div>
                     </div>
-                    <Button className="h-14 w-full text-lg font-black" disabled={mutation.isPending}><CreditCard className="h-5 w-5" /> {mutation.isPending ? "Processando..." : "Confirmar e Pagar"}</Button>
-                    <p className="text-center text-[10px] text-muted-foreground">Ao confirmar, verificaremos se você já tem uma reserva antes de seguir para o pagamento. O PIX tem validade de 30 minutos.</p>
+                    <Button className="h-14 w-full text-lg font-black" disabled={mutation.isPending}><CreditCard className="h-5 w-5" /> {mutation.isPending ? "Processando..." : modoCompra === "reservar" ? "Confirmar reserva" : "Confirmar e Pagar"}</Button>
+                    <p className="text-center text-[10px] text-muted-foreground">{modoCompra === "reservar" ? "Ao confirmar, seu nome aparecerá na lista como Reservado. Nenhum PIX será gerado. A participação só é confirmada após o pagamento." : "Ao confirmar, verificaremos se você já tem uma reserva antes de seguir para o pagamento. O PIX tem validade de 30 minutos."}</p>
                     </fieldset>
                   </form>
                 )}

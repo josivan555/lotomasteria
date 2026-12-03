@@ -29,7 +29,7 @@ function PagamentoReserva() {
 
   const { data: reserva, isLoading, error } = useQuery({
     queryKey: ["reserva-pagamento", codigo, refreshKey],
-    queryFn: () => buscarReserva({ data: { codigo } }),
+    queryFn: () => buscarReserva({ data: { codigo, gerarPix: true } }),
     refetchInterval: (query) => (query.state.data?.status === 'reservado' ? 5000 : false),
   });
 

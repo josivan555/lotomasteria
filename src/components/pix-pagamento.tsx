@@ -12,7 +12,7 @@ export function PixPagamento({ codigo, bolaoId, cor, onPago }: Props) {
   const { data: reserva, isFetching, refetch } = useQuery({
     queryKey: ["reserva-pagamento", codigo],
     queryFn: async () => {
-      const r = await buscar({ data: { codigo, bolaoId } });
+      const r = await buscar({ data: { codigo, bolaoId, gerarPix: true } });
       if (r?.status === "pago") onPago?.();
       return r;
     },

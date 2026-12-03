@@ -412,6 +412,7 @@ export const comprarCotasBolao = createServerFn({ method: "POST" })
         celular: z.string().refine(value => /^\d{10,11}$/.test(normalizarTelefoneReserva(value)), "Informe um telefone válido com DDD."),
         cotas: z.number().int().min(1),
         substituirReservaId: z.string().uuid().optional(),
+        modo: z.enum(["comprar", "reservar"]).default("comprar"),
       })
       .parse(raw),
   )
@@ -503,7 +504,7 @@ export const comprarCotasBolao = createServerFn({ method: "POST" })
       valor_total: valorTotal,
       status: "reservado",
       codigo_referencia: `BOL-${crypto.randomUUID().replace(/-/g, "").slice(0, 12).toUpperCase()}`,
-      payment_id: null, pix_data: null, payment_method: null,
+      payment_id: null, pix_data: null, payment_method: data.modo === "reservar" ? "reserva_sem_pix" : null,
       created_at: new Date().toISOString(), expires_at: null,
     };
     // Uma única escrita troca a reserva e suas cotas. Novo ID isola notificações do PIX antigo.
@@ -520,6 +521,18 @@ export const comprarCotasBolao = createServerFn({ method: "POST" })
     const { data: participante, error } = await escrita.select("id, codigo_referencia").maybeSingle();
     if (error) throw new Error(error.message);
     if (!participante) throw new Error("A reserva mudou durante a operação. Consulte sua reserva e tente novamente.");
+
+    if (data.modo === "reservar") {
+      return {
+        tipo: "compra" as const,
+        somenteReserva: true,
+        id: participante.id,
+        codigoReferencia: participante.codigo_referencia,
+        quantidadeCotas: data.cotas,
+        valorTotal,
+        pix: null,
+      };
+    }
 
     // 3. Gerar PIX via Mercado Pago
     const { gerarPixReserva } = await import("./pix-bolao.server");
@@ -539,6 +552,7 @@ export const comprarCotasBolao = createServerFn({ method: "POST" })
 
     return {
       tipo: "compra" as const,
+      somenteReserva: false,
       id: participante.id,
       codigoReferencia: participante.codigo_referencia,
       quantidadeCotas: data.cotas,
@@ -551,6 +565,7 @@ export const buscarReservaBolao = createServerFn({ method: "GET" })
   .inputValidator((raw: unknown) => z.object({
     codigo: z.string().trim().min(3).max(100),
     bolaoId: z.string().uuid().optional(),
+    gerarPix: z.boolean().default(false),
   }).parse(raw))
   .handler(async ({ data }) => {
     // 1. Tentar busca exata por código de referência
@@ -589,6 +604,8 @@ export const buscarReservaBolao = createServerFn({ method: "GET" })
     }
 
     if (reserva.status !== "reservado") return reserva;
+    // Consultar uma reserva simples não deve criar uma cobrança sem intenção de pagar.
+    if (reserva.payment_method === "reserva_sem_pix" && !data.gerarPix) return reserva;
     const { gerarPixReserva, consultarPagamentoReserva } = await import("./pix-bolao.server");
     const statusPagamento = reserva.payment_id
       ? await consultarPagamentoReserva(reserva.payment_id, reserva.id)
@@ -622,7 +639,7 @@ export const buscarReservaBolao = createServerFn({ method: "GET" })
       if (pix) {
         const { data: atualizada } = await supabaseAdmin
           .from("bolao_participantes")
-          .update({ payment_id: String(pix.paymentId), pix_data: pix, created_at: new Date().toISOString() })
+          .update({ payment_id: String(pix.paymentId), pix_data: pix, payment_method: "mercadopago_pix", created_at: new Date().toISOString() })
           .eq("id", reserva.id)
           .select("*, boloes(*)")
           .single();

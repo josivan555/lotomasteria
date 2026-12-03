@@ -75,7 +75,7 @@ function fixture(initial = []) {
     },
   });
   api.obterBolao = async () => ({ id: bolaoId, nome: 'Bolão', cotas_disponiveis: state.available, valor_cota: 7.5, prazo_vendas: '2099-12-31', horario_encerramento: '23:59', status: state.status });
-  return { state, comprar: data => api.comprarCotasBolao({ data: { ...compra, ...data } }), retomar: () => api.buscarReservaBolao({ data: { codigo: 'BOL-ANTIGA', bolaoId } }) };
+  return { state, comprar: data => api.comprarCotasBolao({ data: { ...compra, ...data } }), retomar: (gerarPix = false) => api.buscarReservaBolao({ data: { codigo: 'BOL-ANTIGA', bolaoId, gerarPix } }) };
 }
 
 test('mesmo nome e telefone formatados: notifica sem criar reserva nem PIX', async () => {
@@ -242,5 +242,41 @@ test('retomar pagamento aprovado confirma a reserva sem emitir outro PIX', async
   const res = await retomar();
   assert.equal(res.status, 'pago');
   assert.equal(res.id, reservaId);
+  assert.equal(state.pixCalls, 0);
+});
+
+
+test('apenas reservar salva cotas sem criar cobrança ou PIX', async () => {
+  const { state, comprar } = fixture();
+  const res = await comprar({ modo: 'reservar', cotas: 2 });
+  assert.equal(res.somenteReserva, true);
+  assert.equal(res.pix, null);
+  assert.equal(state.pixCalls, 0);
+  assert.equal(state.rows.length, 1);
+  assert.equal(state.rows[0].status, 'reservado');
+  assert.equal(state.rows[0].quantidade_cotas, 2);
+  assert.equal(state.rows[0].payment_method, 'reserva_sem_pix');
+  assert.equal(state.rows[0].payment_id, null);
+});
+
+test('consultar reserva simples não gera PIX; ação explícita de pagar gera na mesma reserva', async () => {
+  const original = { ...reserva(), payment_id: null, pix_data: null, payment_method: 'reserva_sem_pix' };
+  const { state, retomar } = fixture([original]);
+  const consulta = await retomar();
+  assert.equal(consulta.pix_data, null);
+  assert.equal(state.pixCalls, 0);
+  const pagamento = await retomar(true);
+  assert.equal(pagamento.id, reservaId);
+  assert.equal(pagamento.pix_data.qrCode, 'novo-pix');
+  assert.equal(pagamento.payment_method, 'mercadopago_pix');
+  assert.equal(state.pixCalls, 1);
+  assert.equal(state.rows.length, 1);
+});
+
+test('reserva simples também verifica duplicidade sem gerar PIX', async () => {
+  const { state, comprar } = fixture([reserva()]);
+  const res = await comprar({ modo: 'reservar' });
+  assert.equal(res.tipo, 'reservas_pendentes');
+  assert.equal(state.rows.length, 1);
   assert.equal(state.pixCalls, 0);
 });
