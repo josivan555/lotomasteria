@@ -873,7 +873,12 @@ function ParticipantesList({ bolaoId, bolao }: { bolaoId: string; bolao: any }) 
 
   const renderItem = (p: Awaited<ReturnType<typeof listarParticipantesBolao>>["items"][number]) => {
     const nomeParticipante = p.comprovante ? (
-      <ComprovanteCota participante={{ ...p, comprovante: p.comprovante }} bolao={bolao} partes={partesDownload}>
+      <ComprovanteCota
+        participante={{ ...p, comprovante: p.comprovante }}
+        bolao={bolao}
+        partes={partesDownload}
+        premioPorCota={bolao.premioPorCota ?? null}
+      >
         <button
           type="button"
           className="block max-w-full truncate text-left font-bold underline decoration-primary/50 underline-offset-4 hover:text-primary focus-visible:outline-primary"

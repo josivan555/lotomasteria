@@ -1,3 +1,4 @@
+import { apurarPremiosBolao } from "./bolao-premios";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { requireSupabaseAuth } from "@/integrations/backend/auth-middleware";
@@ -287,67 +288,10 @@ export const relatorioParticipantesBolao = createServerFn({ method: "POST" })
       .order("created_at", { ascending: true });
     if (error) throw new Error(error.message);
 
-    // Partes (bolão simples = 1 parte; combo = cada loteria)
-    const partes: any[] = bolao.is_combo
-      ? (Array.isArray(bolao.combo_loterias) ? bolao.combo_loterias : [])
-      : [{
-          loteria_id: bolao.loteria_id,
-          concurso_numero: bolao.concurso_numero,
-          data_sorteio: bolao.data_sorteio,
-          jogos: bolao.game_snapshot ?? [],
-          resultado_oficial: bolao.resultado_oficial ?? [],
-          rateio_oficial: bolao.rateio_oficial ?? [],
-        }];
-
-    let resultadoCompleto = partes.length > 0;
-    let premioTotal = 0;
-    const resumoPartes = partes.map((p) => {
-      const res: number[] = Array.isArray(p.resultado_oficial) ? p.resultado_oficial : [];
-      if (res.length === 0) resultadoCompleto = false;
-      const set = new Set(res);
-      const premioPorAcerto = new Map<number, number>();
-      for (const f of (Array.isArray(p.rateio_oficial) ? p.rateio_oficial : [])) {
-        const n = Number(String(f.faixa).match(/\d+/)?.[0]);
-        if (Number.isFinite(n) && !premioPorAcerto.has(n)) premioPorAcerto.set(n, Number(f.premio) || 0);
-      }
-      const acertosPorJogo = (Array.isArray(p.jogos) ? p.jogos : []).map(
-        (j: any) => (j.dezenas ?? []).filter((d: number) => set.has(d)).length,
-      );
-      const premiados: Record<number, number> = {};
-      let premio = 0;
-      for (const a of acertosPorJogo) {
-        const v = premioPorAcerto.get(a) ?? 0;
-        if (v > 0) { premiados[a] = (premiados[a] ?? 0) + 1; premio += v; }
-      }
-      // Dia de Sorte: prêmio do Mês da Sorte
-      let acertosMes = 0;
-      const mesOficial = Number(p.resultado_mes_oficial ?? bolao.resultado_mes_oficial) || 0;
-      if (p.loteria_id === "diadesorte" && mesOficial && res.length > 0) {
-        const faixaMes = (Array.isArray(p.rateio_oficial) ? p.rateio_oficial : []).find((f: any) => /m[eê]s/i.test(String(f.faixa)));
-        const premioMes = Number(faixaMes?.premio) || 2.5;
-        for (const j of (Array.isArray(p.jogos) ? p.jogos : [])) {
-          const m = Number(j?.mes_sorte ?? j?.metadata?.mes_sorte) || 0;
-          if (m === mesOficial) acertosMes++;
-        }
-        premio += acertosMes * premioMes;
-      }
-      premioTotal += premio;
-      return {
-        loteria_id: p.loteria_id as string,
-        concurso_numero: p.concurso_numero as number,
-        data_sorteio: p.data_sorteio as string,
-        resultado: res,
-        total_jogos: acertosPorJogo.length,
-        melhor_acerto: acertosPorJogo.length ? Math.max(...acertosPorJogo) : 0,
-        premiados,
-        acertos_mes: acertosMes,
-        premio,
-        sem_valores: res.length > 0 && premioPorAcerto.size === 0,
-      };
-    });
+    const { resumoPartes, resultadoCompleto, premioTotal } = apurarPremiosBolao(bolao);
 
     // Libera valores no dia seguinte ao sorteio (maior data entre as partes)
-    const ultimaData = partes.map((p) => String(p.data_sorteio).slice(0, 10)).sort().at(-1) ?? String(bolao.data_sorteio).slice(0, 10);
+    const ultimaData = resumoPartes.map((p) => String(p.data_sorteio).slice(0, 10)).sort().at(-1) ?? String(bolao.data_sorteio).slice(0, 10);
     const liberacao = new Date(`${ultimaData}T00:00:00-03:00`);
     liberacao.setDate(liberacao.getDate() + 1);
     const valoresLiberados = resultadoCompleto && new Date() >= liberacao;

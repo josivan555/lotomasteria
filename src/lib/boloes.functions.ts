@@ -1,3 +1,4 @@
+import { apurarPremiosBolao } from "./bolao-premios";
 import { mesmaIdentidadeReserva, normalizarTelefoneReserva } from "./reserva-identidade";
 import { bolaoNoHistorico } from "./bolao-historico";
 import { createServerFn } from "@tanstack/react-start";
@@ -395,8 +396,11 @@ export const obterBolao = createServerFn({ method: "GET" })
       }
     }
 
+    const { premioPorCota } = apurarPremiosBolao(bolaoAtual);
+
     return {
       ...bolaoAtual,
+      premioPorCota,
       cotas_compradas: compradas,
       cotas_reservadas: reservadas,
       cotas_disponiveis: bolaoAtual.total_cotas - compradas - reservadas,

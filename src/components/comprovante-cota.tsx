@@ -24,10 +24,11 @@ const horario = new Intl.DateTimeFormat("pt-BR", {
   timeZone: "America/Fortaleza",
 });
 
-export function ComprovanteCota({ participante, bolao, partes, children }: {
+export function ComprovanteCota({ participante, bolao, partes, premioPorCota, children }: {
   participante: Participante;
   bolao: BolaoParaDownload;
   partes: ParteDownload[];
+  premioPorCota: number | null;
   children: ReactNode;
 }) {
   const reciboRef = useRef<HTMLDivElement>(null);
@@ -36,11 +37,12 @@ export function ComprovanteCota({ participante, bolao, partes, children }: {
   const concursos = bolao.is_combo
     ? partes.filter((parte) => parte.concurso).map((parte) => `${parte.nome} ${parte.concurso}`).join(" · ")
     : bolao.concurso_numero;
+  const premioDaCompra = premioPorCota === null ? null : premioPorCota * participante.quantidade_cotas;
   const detalhes = [
     ["Participante", participante.nome_completo],
     ["Quantidade de cotas", participante.quantidade_cotas],
     ...(concursos ? [[bolao.is_combo ? "Concursos" : "Concurso", concursos]] : []),
-    ["Valor total", formatBRL(comprovante.valor)],
+    ["Valor pago", formatBRL(comprovante.valor)],
     ["Confirmação (horário de Brasília)", comprovante.confirmadoEm
       ? horario.format(new Date(comprovante.confirmadoEm))
       : "Data e hora não registradas"],
@@ -108,6 +110,14 @@ export function ComprovanteCota({ participante, bolao, partes, children }: {
               </div>
             ))}
           </dl>
+          {premioDaCompra !== null && premioPorCota !== null && (
+            <div className="border-t border-dashed border-[#94a3b8] py-3 text-center">
+              <p className="text-xs font-bold uppercase tracking-wider">Resultado oficial</p>
+              <p className="mt-1 text-xs">Prêmio por cota {formatBRL(premioPorCota)}</p>
+              <p className="mt-2 font-bold">Seu prêmio nesta compra</p>
+              <p className="text-xl font-bold text-[#166534]">{formatBRL(premioDaCompra)}</p>
+            </div>
+          )}
           {codigo && (
             <div className="flex flex-col items-center border-t border-dashed border-[#94a3b8] pt-3 text-center">
               <QRCodeSVG
