@@ -1,0 +1,160 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Conferência · LotoMaster IA</title>
+  <style>
+    :root { color-scheme: dark; font: 16px system-ui, sans-serif; background: #0b0d12; color: #eceef3; }
+    body { max-width: 920px; margin: auto; padding: 1rem; }
+    h1, h2, p { margin: 0 0 .75rem; }
+    section, article { background: #151822; border: 1px solid #2a2f3d; border-radius: .85rem; padding: 1rem; margin: .75rem 0; }
+    .grid { display: flex; gap: .4rem; flex-wrap: wrap; align-items: center; }
+    button, select { font: inherit; background: #1c202c; color: inherit; border: 1px solid #485063; border-radius: .5rem; padding: .4rem .65rem; }
+    button:not(:disabled) { cursor: pointer; }
+    button:disabled { opacity: .45; }
+    button[aria-pressed="true"], .hit { background: var(--accent, #7a1f8f); border-color: #d1c4e9; color: white; }
+    .ball, .grid button { min-width: 2.3rem; min-height: 2.2rem; text-align: center; font-family: monospace; font-weight: bold; }
+    .ball { display: inline-grid; place-items: center; background-color: #242938; border: 1px solid transparent; border-radius: 50%; }
+    .ball.hit { background-color: var(--accent); border-color: #d1c4e9; }
+    .meta { display: flex; justify-content: space-between; flex-wrap: wrap; gap: .6rem; margin-bottom: .6rem; }
+    .controls, progress { margin: .7rem 0; }
+    progress { width: 100%; accent-color: var(--accent); }
+    .muted { color: #afb7ca; }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Conferência do bolão</h1>
+    <p id="nome"></p>
+    <p class="muted">Marque as dezenas sorteadas e acompanhe os acertos de cada jogo.</p>
+  </header>
+  <nav id="modalidades" class="grid" aria-label="Modalidades do bolão"></nav>
+  <main id="paineis"></main>
+  <script id="dados" type="application/json">/* DADOS_DO_BOLAO */</script>
+  <script>
+    const { nome, partes } = JSON.parse(document.getElementById("dados").textContent);
+    document.getElementById("nome").textContent = nome;
+    const moeda = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
+    const meses = ["JAN", "FEV", "MAR", "ABR", "MAI", "JUN", "JUL", "AGO", "SET", "OUT", "NOV", "DEZ"];
+    const criar = (pai, tag, texto, classe) => {
+      const elemento = document.createElement(tag);
+      if (texto) elemento.textContent = texto;
+      if (classe) elemento.className = classe;
+      pai.append(elemento);
+      return elemento;
+    };
+    const abas = [];
+    const paineis = [];
+    for (const [indice, parte] of partes.entries()) {
+      const concurso = parte.concurso ? " · Concurso " + parte.concurso : "";
+      const painel = criar(document.getElementById("paineis"), "div");
+      painel.style.setProperty("--accent", parte.cor);
+      paineis.push(painel);
+      const aba = criar(document.getElementById("modalidades"), "button", parte.nome + concurso);
+      abas.push(aba);
+      aba.onclick = () => {
+        paineis.forEach((item, i) => { item.hidden = i !== indice; });
+        abas.forEach((item, i) => { item.setAttribute("aria-pressed", String(i === indice)); });
+      };
+
+      const formatar = n => String(parte.modalidade === "lotomania" && n === 100 ? 0 : n).padStart(2, "0");
+      const sorteadas = new Set(parte.resultado);
+      const resultado = criar(painel, "section");
+      criar(resultado, "h2", parte.nome + concurso);
+      const data = /^\d{4}-\d{2}-\d{2}$/.test(parte.dataSorteio)
+        ? "Sorteio em " + parte.dataSorteio.split("-").reverse().join("/")
+        : "";
+      const estimativa = parte.premioEstimado > 0
+        ? "Prêmio estimado: " + moeda.format(parte.premioEstimado)
+        : "";
+      if (data || estimativa) criar(resultado, "p", [data, estimativa].filter(Boolean).join(" · "), "muted");
+      const contador = criar(resultado, "p");
+      const progresso = criar(resultado, "progress");
+      progresso.max = parte.tamanho;
+      progresso.setAttribute("aria-label", "Dezenas selecionadas");
+      const grade = criar(resultado, "div", "", "grid");
+      const botoes = Array.from({ length: parte.total }, (_, i) => {
+        const n = i + 1;
+        const botao = criar(grade, "button", formatar(n));
+        botao.onclick = () => {
+          if (sorteadas.has(n)) sorteadas.delete(n);
+          else if (sorteadas.size < parte.tamanho) sorteadas.add(n);
+          atualizar();
+        };
+        return botao;
+      });
+      const controles = criar(resultado, "div", "", "grid controls");
+      let mes;
+      if (parte.modalidade === "diadesorte") {
+        const rotulo = criar(controles, "label", "Mês da sorte ");
+        mes = criar(rotulo, "select");
+        criar(mes, "option", "Selecione").value = "";
+        meses.forEach((nome, i) => { criar(mes, "option", nome).value = i + 1; });
+        mes.value = parte.mesOficial || "";
+        mes.onchange = atualizar;
+      }
+      criar(controles, "button", "Limpar seleção").onclick = () => {
+        sorteadas.clear();
+        if (mes) mes.value = "";
+        atualizar();
+      };
+      const resumo = criar(painel, "section");
+      resumo.setAttribute("aria-live", "polite");
+      if (parte.rateio.length) {
+        const rateio = criar(painel, "details");
+        criar(rateio, "summary", "Rateio oficial por faixa");
+        const faixas = criar(rateio, "ul");
+        for (const { faixa, premio } of parte.rateio) {
+          criar(faixas, "li", faixa + " · " + moeda.format(premio));
+        }
+      }
+      const lista = criar(painel, "div");
+
+      function atualizar() {
+        const completo = sorteadas.size === parte.tamanho;
+        contador.textContent = sorteadas.size + " de " + parte.tamanho + " dezenas marcadas";
+        progresso.value = sorteadas.size;
+        botoes.forEach((botao, i) => {
+          const marcada = sorteadas.has(i + 1);
+          botao.setAttribute("aria-pressed", String(marcada));
+          botao.disabled = completo && !marcada;
+        });
+
+        const jogos = parte.jogos.map(jogo => ({
+          ...jogo,
+          acertos: jogo.dezenas.filter(n => sorteadas.has(n)).length,
+        }));
+        jogos.sort((a, b) => b.acertos - a.acertos || a.numero - b.numero);
+        resumo.textContent = jogos.length + " jogos";
+        if (completo) {
+          const faixas = parte.faixas.map(faixa =>
+            faixa + " acertos: " + jogos.filter(jogo => jogo.acertos === faixa).length
+          );
+          resumo.textContent += " · " + faixas.join(" · ");
+        }
+        lista.replaceChildren();
+        for (const jogo of jogos) {
+          const cartao = criar(lista, "article");
+          const linha = criar(cartao, "div", "", "meta");
+          criar(linha, "strong", "Jogo " + String(jogo.numero).padStart(2, "0"));
+          criar(linha, "span", sorteadas.size ? jogo.acertos + " acerto(s)" : "Aguardando resultado");
+          const mesAposta = meses[jogo.mes - 1];
+          if (mesAposta) {
+            const acertouMes = mes && Number(mes.value) === jogo.mes;
+            criar(cartao, "p", "Mês: " + mesAposta + (acertouMes ? " ✓" : ""));
+          }
+          if (jogo.time) criar(cartao, "p", "Time: " + jogo.time);
+          const bolas = criar(cartao, "div", "", "grid");
+          jogo.dezenas.forEach(n =>
+            criar(bolas, "span", formatar(n), sorteadas.has(n) ? "ball hit" : "ball")
+          );
+        }
+      }
+      atualizar();
+    }
+    abas[0]?.click();
+  </script>
+</body>
+</html>

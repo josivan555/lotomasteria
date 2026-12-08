@@ -167,9 +167,10 @@ export const listarParticipantesBolao = createServerFn({ method: "GET" })
     const from = (data.page - 1) * data.pageSize;
     const to = from + data.pageSize - 1;
 
+    // A projeção abaixo mantém a lista disponível durante a implantação de pago_em.
     const { data: participantes, error, count } = await sb
       .from("bolao_participantes")
-      .select("id, nome_completo, quantidade_cotas, codigo_referencia, status, created_at, celular", { count: 'exact' })
+      .select("*", { count: "exact" })
       .eq("bolao_id", data.bolaoId)
       .order("created_at", { ascending: false })
       .range(from, to);
@@ -192,8 +193,18 @@ export const listarParticipantesBolao = createServerFn({ method: "GET" })
     }
 
     const items = (participantes || []).map(p => ({
-      ...p,
-      celular: isAdmin ? p.celular : null
+      id: p.id,
+      nome_completo: p.nome_completo,
+      quantidade_cotas: p.quantidade_cotas,
+      codigo_referencia: p.codigo_referencia,
+      status: p.status,
+      created_at: p.created_at,
+      celular: isAdmin ? p.celular : null,
+      comprovante: p.status === "pago" ? {
+        valor: Number(p.valor_total),
+        metodo: p.payment_method === "mercadopago_pix" ? "Pix" : null,
+        confirmadoEm: (p as typeof p & { pago_em?: string | null }).pago_em ?? null,
+      } : null,
     }));
 
     return { 

@@ -146,3 +146,35 @@ export function exportarResultadosPDF(opts: {
 
   doc.save(`conferencia-${opts.loteriaNome.toLowerCase().replace(/\s+/g, "-")}.pdf`);
 }
+
+export function baixarJogosBolaoPDF(
+  bolao: { id: string; nome: string },
+  partes: import("./bolao-downloads").ParteDownload[],
+) {
+  const doc = new jsPDF();
+  for (const [indice, parte] of partes.entries()) {
+    if (indice) doc.addPage();
+    const concurso = parte.concurso ? ` · Concurso ${parte.concurso}` : "";
+    header(doc, `Jogos do bolão · ${parte.nome}`, undefined, parte.cor);
+    const titulo: string[] = doc.splitTextToSize(bolao.nome, 182);
+    doc.text(titulo, 14, 30);
+    const subtituloY = 33 + titulo.length * 5;
+    doc.setFontSize(10);
+    doc.text(`${parte.jogos.length} jogo(s)${concurso}`, 14, subtituloY);
+    const temMes = parte.jogos.some((jogo) => jogo.mes);
+    const temTime = parte.jogos.some((jogo) => jogo.time);
+    autoTable(doc, {
+      startY: subtituloY + 5,
+      head: [["Jogo", "Dezenas", ...(temMes ? ["Mês"] : []), ...(temTime ? ["Time do coração"] : [])]],
+      body: parte.jogos.map((jogo) => [
+        String(jogo.numero),
+        jogo.dezenas.map((n) => pad(parte.modalidade === "lotomania" && n === 100 ? 0 : n)).join(" "),
+        ...(temMes ? [mesAbrev(jogo.mes) || "-"] : []),
+        ...(temTime ? [jogo.time || "-"] : []),
+      ]),
+      styles: { fontSize: 9 },
+      headStyles: { fillColor: parte.cor, textColor: "#ffffff" },
+    });
+  }
+  doc.save(`jogos-bolao-${bolao.id.slice(0, 8)}.pdf`);
+}
