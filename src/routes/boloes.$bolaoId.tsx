@@ -46,7 +46,7 @@ export const Route = createFileRoute("/boloes/$bolaoId")({
     const descricao = info
       ? `${nomeLimpo}${info.isCombo ? " (Combo especial)" : ""} · Concurso ${info.concurso} · Cota ${formatBRL(info.valorCota)} · Prêmio estimado ${formatBRL(info.premioEstimado)}. Garanta a sua cota!`
       : "Consulte jogos, confira resultados e participe dos bolões LotoMaster IA.";
-    const paginaUrl = `${base}/boloes/${params.bolaoId}`;
+    const paginaUrl = `${base}/boloes/${params.bolaoId}?tab=participantes`;
     const meta: Array<Record<string, string>> = [
       { title: titulo },
       { name: "description", content: descricao },
@@ -191,7 +191,8 @@ function DetalheBolao() {
     // versão da capa no link: força o WhatsApp a buscar a prévia nova quando a arte muda
     const capaPath = String((bolao as any).capa_url || "");
     const versao = capaPath ? capaPath.split("/").pop()!.replace(/\.[a-z0-9]+$/i, "").slice(-8) : "";
-    const url = `${window.location.origin}/boloes/${bolaoId}${versao ? `?c=${versao}` : ""}`;
+    const query = new URLSearchParams({ tab: "participantes", c: versao ? `capa-${versao}` : "capa-padrao" });
+    const url = `${window.location.origin}/boloes/${bolaoId}?${query}`;
     if (navigator.share) {
       try {
         await navigator.share({ title: titulo, text: texto, url });
