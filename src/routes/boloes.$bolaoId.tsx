@@ -17,9 +17,11 @@ import { AlertDialog, AlertDialogContent, AlertDialogHeader, AlertDialogTitle, A
 import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ConferidorJogos } from "@/components/conferidor-jogos";
+import { ComprovanteCota } from "@/components/comprovante-cota";
+import { prepararJogosBolao } from "@/lib/bolao-downloads";
 
 import { Clock, Users, Trophy, ChevronLeft, CheckCircle2, Download, Copy, Share2, Trash2, Edit2, Check, ExternalLink, TicketCheck, CreditCard, Search, AlertCircle, QrCode, ShoppingCart, ClipboardList, SearchCheck, ChevronRight } from "lucide-react";
-import { useState, useRef, useEffect, type CSSProperties } from "react";
+import { useState, useRef, useEffect, useMemo, type CSSProperties } from "react";
 import { toPng } from 'html-to-image';
 import { toast } from "sonner";
 import { PublicHeader } from "@/components/public-header";
@@ -814,7 +816,7 @@ function ParticipantesList({ bolaoId, bolao }: { bolaoId: string; bolao: any }) 
   const isAdmin = perfil?.isAdmin;
 
   const [page, setPage] = useState(1);
-  const [allParticipantes, setAllParticipantes] = useState<any[]>([]);
+  const [allParticipantes, setAllParticipantes] = useState<Awaited<ReturnType<typeof listarParticipantesBolao>>["items"]>([]);
   const [hasMore, setHasMore] = useState(false);
 
   const { isLoading } = useQuery({
@@ -824,7 +826,10 @@ function ParticipantesList({ bolaoId, bolao }: { bolaoId: string; bolao: any }) 
       if (page === 1) {
         setAllParticipantes(res.items);
       } else {
-        setAllParticipantes(prev => [...prev, ...res.items]);
+        setAllParticipantes((prev) => [
+          ...prev.slice(0, (page - 1) * 20),
+          ...res.items,
+        ]);
       }
       setHasMore(res.hasMore);
       return res;
@@ -863,7 +868,22 @@ function ParticipantesList({ bolaoId, bolao }: { bolaoId: string; bolao: any }) 
     }
   };
 
-  const renderItem = (p: any) => {
+  const partesDownload = useMemo(() => prepararJogosBolao(bolao), [bolao]);
+
+  const renderItem = (p: Awaited<ReturnType<typeof listarParticipantesBolao>>["items"][number]) => {
+    const nomeParticipante = p.comprovante ? (
+      <ComprovanteCota participante={{ ...p, comprovante: p.comprovante }} bolao={bolao} partes={partesDownload}>
+        <button
+          type="button"
+          className="block max-w-full truncate text-left font-bold underline decoration-primary/50 underline-offset-4 hover:text-primary focus-visible:outline-primary"
+          aria-label={`Ver comprovante de ${p.nome_completo}`}
+        >
+          {p.nome_completo}
+        </button>
+      </ComprovanteCota>
+    ) : (
+      <p className="font-bold truncate">{p.nome_completo}</p>
+    );
     const detalhesReserva = (
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[10px] text-muted-foreground">
         {isAdmin && p.celular && <span>{p.celular} ·</span>}
@@ -903,7 +923,7 @@ function ParticipantesList({ bolaoId, bolao }: { bolaoId: string; bolao: any }) 
       <div key={p.id} className="bolao-list-item flex items-center justify-between gap-3 p-3 sm:p-4">
           <div className="bolao-avatar">{String(p.nome_completo || "P").trim().charAt(0).toUpperCase()}</div>
           <div className="flex-1 min-w-0 pr-4">
-            <p className="font-bold truncate">{p.nome_completo}</p>
+            {nomeParticipante}
             {detalhesReserva}
           </div>
           <div className="flex items-center gap-3">
@@ -938,7 +958,7 @@ function ParticipantesList({ bolaoId, bolao }: { bolaoId: string; bolao: any }) 
             </div>
           ) : (
             <>
-              <p className="font-bold truncate">{p.nome_completo}</p>
+              {nomeParticipante}
               {detalhesReserva}
             </>
           )}
