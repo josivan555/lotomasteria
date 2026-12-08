@@ -16,6 +16,8 @@
     button[aria-pressed="true"], .hit { background: var(--accent, #7a1f8f); border-color: #d1c4e9; color: white; }
     .ball, .grid button { min-width: 2.3rem; min-height: 2.2rem; text-align: center; font-family: monospace; font-weight: bold; }
     .ball { display: inline-grid; place-items: center; background-color: #242938; border: 1px solid transparent; border-radius: 50%; }
+    #modalidades button { border-color: var(--accent); }
+    #modalidades button[aria-pressed="true"] { color: var(--tab-text); border-color: #d1d5db; }
     .ball.hit { background-color: var(--accent); border-color: #d1c4e9; }
     .meta { display: flex; justify-content: space-between; flex-wrap: wrap; gap: .6rem; margin-bottom: .6rem; }
     .controls, progress { margin: .7rem 0; }
@@ -45,6 +47,14 @@
       pai.append(elemento);
       return elemento;
     };
+    function corTextoAba(cor) {
+      const canais = cor.slice(1).match(/../g).map((hex) => {
+        const valor = parseInt(hex, 16) / 255;
+        return valor <= 0.04045 ? valor / 12.92 : ((valor + 0.055) / 1.055) ** 2.4;
+      });
+      const luminancia = 0.2126 * canais[0] + 0.7152 * canais[1] + 0.0722 * canais[2];
+      return luminancia > 0.179 ? "#000000" : "#ffffff";
+    }
     const abas = [];
     const paineis = [];
     for (const [indice, parte] of partes.entries()) {
@@ -53,6 +63,8 @@
       painel.style.setProperty("--accent", parte.cor);
       paineis.push(painel);
       const aba = criar(document.getElementById("modalidades"), "button", parte.nome + concurso);
+      aba.style.setProperty("--accent", parte.cor);
+      aba.style.setProperty("--tab-text", corTextoAba(parte.cor));
       abas.push(aba);
       aba.onclick = () => {
         paineis.forEach((item, i) => { item.hidden = i !== indice; });
