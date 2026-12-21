@@ -450,6 +450,8 @@ export const comprarCotasBolao = createServerFn({ method: "POST" })
     const bolao = await obterBolao({ data: { id: data.bolaoId } });
     if (!bolao) throw new Error("Bolão não encontrado.");
     
+    if (bolao.status === "rascunho") throw new Error("As vendas deste bolão ainda não foram abertas.");
+
     // Verificar se o prazo de vendas expirou
     const agora = new Date();
     // Horários do bolão são sempre no fuso de Brasília (UTC-3), independente do servidor
@@ -629,10 +631,11 @@ export const buscarReservaBolao = createServerFn({ method: "GET" })
     // 4. Gerar PIX se não existe, ou reemitir se expirou (30 min)
     const TRINTA_MINUTOS = 30 * 60 * 1000;
     const agora = Date.now();
-    const criadoEm = new Date(reserva.created_at || agora).getTime();
-    const semPix = !(reserva.pix_data as any)?.qrCode;
+    const pixAtual = reserva.pix_data as { qrCode?: string; emitidoEm?: string } | null;
+    const emitidoEm = new Date(pixAtual?.emitidoEm ?? reserva.created_at ?? agora).getTime();
+    const semPix = !pixAtual?.qrCode;
     const pixCancelado = statusPagamento === "cancelled" || statusPagamento === "rejected";
-    if (semPix || pixCancelado || agora - criadoEm > TRINTA_MINUTOS) {
+    if (semPix || pixCancelado || agora - emitidoEm > TRINTA_MINUTOS) {
       const { pix } = await gerarPixReserva({
         reservaId: reserva.id,
         valor: Number(reserva.valor_total),
@@ -643,7 +646,7 @@ export const buscarReservaBolao = createServerFn({ method: "GET" })
       if (pix) {
         const { data: atualizada } = await supabaseAdmin
           .from("bolao_participantes")
-          .update({ payment_id: String(pix.paymentId), pix_data: pix, payment_method: "mercadopago_pix", created_at: new Date().toISOString() })
+          .update({ payment_id: String(pix.paymentId), pix_data: { ...pix, emitidoEm: new Date().toISOString() }, payment_method: "mercadopago_pix" })
           .eq("id", reserva.id)
           .select("*, boloes(*)")
           .single();

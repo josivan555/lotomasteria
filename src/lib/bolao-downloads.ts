@@ -72,12 +72,15 @@ export function criarConferenciaHTML(nome: string, partes: ParteDownload[]) {
   return template.replace("/* DADOS_DO_BOLAO */", () => dados);
 }
 
-export function baixarConferenciaHTML(bolao: BolaoParaDownload, partes: ParteDownload[]) {
+export function baixarConferenciaHTML(bolao: BolaoParaDownload) {
+  const partes = prepararJogosBolao(bolao);
+  if (!partes.length) return;
   const blob = new Blob([criarConferenciaHTML(bolao.nome, partes)], { type: "text/html;charset=utf-8" });
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.href = url;
-  link.download = `conferencia-bolao-${bolao.id.slice(0, 8)}.html`;
+  const concursos = partes.map(({ modalidade, concurso }) => `${modalidade}-${concurso}`).join("-");
+  link.download = `conferencia-${concursos}-${bolao.id}.html`;
   document.body.appendChild(link);
   link.click();
   link.remove();

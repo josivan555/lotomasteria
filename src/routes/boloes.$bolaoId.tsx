@@ -173,7 +173,7 @@ function DetalheBolao() {
   const dataSorteioObj = new Date(`${bolao.data_sorteio}T00:00:00`);
   const dataSorteioPassada = dataSorteioObj < new Date(new Date().setHours(0,0,0,0));
   const prazoEncerrado = agora >= dataPrazo;
-  const vendasEncerradas = prazoEncerrado || ['encerrado', 'sorteado', 'conferido'].includes(bolao.status) || dataSorteioPassada;
+  const vendasEncerradas = prazoEncerrado || ['rascunho', 'encerrado', 'sorteado', 'conferido'].includes(bolao.status) || dataSorteioPassada;
   const esgotado = bolao.cotas_disponiveis <= 0 || vendasEncerradas;
   const tempoRestanteMs = dataPrazo.getTime() - agora.getTime();
   const mostrarContagem = agoraMs !== null && !esgotado && tempoRestanteMs > 0 && tempoRestanteMs <= 2 * 60 * 60 * 1000;
@@ -658,7 +658,7 @@ function DetalheBolao() {
 
 
             <TabsContent value="participantes" className="mt-4">
-              <ParticipantesList bolaoId={bolao.id} bolao={bolao} />
+              <ParticipantesList key={bolao.id} bolaoId={bolao.id} bolao={bolao} />
             </TabsContent>
 
             <TabsContent value="reserva" className="mt-4">

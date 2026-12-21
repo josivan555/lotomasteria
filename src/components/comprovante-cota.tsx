@@ -15,6 +15,7 @@ type Participante = {
   nome_completo: string;
   quantidade_cotas: number;
   codigo_referencia: string;
+  created_at: string | null;
   comprovante: { valor: number; metodo: string | null; confirmadoEm: string | null };
 };
 
@@ -43,9 +44,13 @@ export function ComprovanteCota({ participante, bolao, partes, premioPorCota, ch
     ["Quantidade de cotas", participante.quantidade_cotas],
     ...(concursos ? [[bolao.is_combo ? "Concursos" : "Concurso", concursos]] : []),
     ["Valor pago", formatBRL(comprovante.valor)],
-    ["Confirmação (horário de Brasília)", comprovante.confirmadoEm
-      ? horario.format(new Date(comprovante.confirmadoEm))
-      : "Data e hora não registradas"],
+    ["Registro da compra ou reserva (horário de Brasília)", participante.created_at
+      ? horario.format(new Date(participante.created_at))
+      : "Data e hora indisponíveis"],
+    ...(comprovante.confirmadoEm ? [[
+      "Confirmação do pagamento (horário de Brasília)",
+      horario.format(new Date(comprovante.confirmadoEm)),
+    ]] : []),
     ...(comprovante.metodo ? [["Forma de pagamento", comprovante.metodo]] : []),
   ];
 
@@ -143,7 +148,7 @@ export function ComprovanteCota({ participante, bolao, partes, premioPorCota, ch
             <Button type="button" variant="outline" onClick={baixarPDF}>
               <Download className="mr-2 h-4 w-4" />Baixar jogos em PDF
             </Button>
-            <Button type="button" variant="outline" onClick={() => baixarConferenciaHTML(bolao, partes)}>
+            <Button type="button" variant="outline" onClick={() => baixarConferenciaHTML(bolao)}>
               <Download className="mr-2 h-4 w-4" />Baixar conferência em HTML
             </Button>
           </div>
