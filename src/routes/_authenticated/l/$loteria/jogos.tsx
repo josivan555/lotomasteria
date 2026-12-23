@@ -120,6 +120,10 @@ function Jogos() {
   };
 
   const [modalBolao, setModalBolao] = useState(false);
+  const [quantidadePretendida, setQuantidadePretendida] = useState("");
+  const quantidadeConfere =
+    /^[1-9]\d*$/.test(quantidadePretendida) &&
+    Number(quantidadePretendida) === jogosEscolhidos.length;
   const [formBolao, setFormBolao] = useState({
     nome: "",
     concursoNumero: 0,
@@ -270,17 +274,17 @@ function Jogos() {
   };
 
   const handleCriarBolao = () => {
+    if (!quantidadeConfere) {
+      toast.error("A quantidade de jogos selecionados precisa corresponder à quantidade informada.");
+      return;
+    }
+
     const gamesToInclude = jogosEscolhidos
       .map((j) => ({
         dezenas: j.dezenas,
         score: j.score || undefined,
         metadata: j.metadata ?? null,
       }));
-
-    if (gamesToInclude.length === 0) {
-      toast.error("Selecione pelo menos um jogo para criar o bolão.");
-      return;
-    }
 
     mutationCriarBolao.mutate({
       ...formBolao,
@@ -412,7 +416,7 @@ function Jogos() {
           <DialogHeader>
             <DialogTitle>Gerar Novo Bolão — {cfg.nome}</DialogTitle>
             <DialogDescription>
-              Configurar detalhes do bolão para os {jogosEscolhidos.length} jogos selecionados.
+              {jogosEscolhidos.length} jogos selecionados em Meus Jogos.
             </DialogDescription>
           </DialogHeader>
 
@@ -482,7 +486,7 @@ function Jogos() {
               />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="cotas">Total de Cotas</Label>
+              <Label htmlFor="cotas">Total de cotas para venda</Label>
               <Input
                 id="cotas"
                 type="number"
@@ -519,11 +523,28 @@ function Jogos() {
             </ScrollArea>
           </div>
 
+          <div className="space-y-2">
+            <Label htmlFor="quantidade-jogos-bolao">Quantos jogos este bolão deve ter?</Label>
+            <Input
+              id="quantidade-jogos-bolao"
+              inputMode="numeric"
+              value={quantidadePretendida}
+              onChange={(e) => setQuantidadePretendida(e.target.value)}
+              aria-describedby="quantidade-jogos-bolao-ajuda"
+              aria-invalid={quantidadePretendida !== "" && !quantidadeConfere}
+            />
+            <p id="quantidade-jogos-bolao-ajuda" className="text-sm text-muted-foreground">
+              {quantidadePretendida !== "" && !quantidadeConfere
+                ? `Há ${jogosEscolhidos.length} jogos selecionados. Volte a Meus Jogos para ajustar a seleção.`
+                : "A quantidade precisa corresponder aos jogos selecionados acima."}
+            </p>
+          </div>
+
           <DialogFooter>
             <Button variant="outline" onClick={() => setModalBolao(false)}>
               Cancelar
             </Button>
-            <Button onClick={handleCriarBolao} disabled={mutationCriarBolao.isPending}>
+            <Button onClick={handleCriarBolao} disabled={!quantidadeConfere || mutationCriarBolao.isPending}>
               {mutationCriarBolao.isPending ? "Criando..." : "Criar Bolão Público"}
             </Button>
           </DialogFooter>
@@ -572,6 +593,9 @@ function Jogos() {
             {jogosEscolhidos.length > 0 && (
               <div className="flex flex-wrap items-center gap-2 rounded-lg border border-border/60 bg-secondary/30 p-2">
                 <span className="px-2 text-xs text-muted-foreground">Ações em lote:</span>
+                <Button variant="ghost" size="sm" onClick={() => setJogosSelecionados([])}>
+                  Limpar seleção
+                </Button>
                 <ExportarJogos cfg={cfg} jogos={jogosEscolhidos} rotulo="Exportar selecionados" />
                 <Button
                   variant="outline"
@@ -596,7 +620,10 @@ function Jogos() {
                     variant="secondary"
                     size="sm"
                     className="h-8 border-primary/40 text-xs"
-                    onClick={() => setModalBolao(true)}
+                    onClick={() => {
+                      setQuantidadePretendida("");
+                      setModalBolao(true);
+                    }}
                   >
                     <div className="mr-1.5 h-2 w-2 rounded-full bg-primary animate-pulse" />
                     Gerar Bolão
