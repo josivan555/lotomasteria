@@ -1,3 +1,4 @@
+import { FechamentoFrequencia } from "@/components/fechamento-frequencia";
 import { ExportarJogos } from "@/components/exportar-jogos";
 import { createFileRoute, useRouter, Link, useParams } from "@tanstack/react-router";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -755,6 +756,20 @@ function Gerador() {
         totalEspecial={totalEspecial}
       />
 
+
+      {stats && !historicoDesatualizado && (
+        <FechamentoFrequencia
+          key={cfg.id}
+          cfg={cfg}
+          frequencias={stats.frequenciaHist}
+          concursos={concursos.length}
+          obterComplemento={() => {
+            if (cfg.id === "diadesorte") return { mes: distribuirMeses(1, scoresMeses(concursosBase))[0] };
+            if (cfg.id === "timemania") return { time: distribuirTimes(1, concursosBase)[0] };
+            return {};
+          }}
+        />
+      )}
 
       <div className="grid gap-6 lg:grid-cols-[380px_1fr]">
         <div className="space-y-5 rounded-xl border border-border/60 bg-card/60 p-4 backdrop-blur md:p-5">
