@@ -763,6 +763,23 @@ function Gerador() {
           cfg={cfg}
           frequencias={stats.frequenciaHist}
           concursos={concursos.length}
+          concursoAlvo={concursoAlvo}
+          salvarJogos={async (jogos) => {
+            if (!concursoAlvo) throw new Error("Não foi possível identificar o próximo concurso.");
+            await salvarLote({
+              data: {
+                loteria,
+                concurso: concursoAlvo,
+                jogos: jogos.map(({ dezenas, mes, time }) => ({
+                  dezenas,
+                  mes: mes ?? undefined,
+                  time: time ?? undefined,
+                })),
+              },
+            });
+            void queryClient.invalidateQueries({ queryKey: ["jogos-salvos", loteria] });
+            void queryClient.invalidateQueries({ queryKey: ["saldo"] });
+          }}
           obterComplemento={() => {
             if (cfg.id === "diadesorte") return { mes: distribuirMeses(1, scoresMeses(concursosBase))[0] };
             if (cfg.id === "timemania") return { time: distribuirTimes(1, concursosBase)[0] };
