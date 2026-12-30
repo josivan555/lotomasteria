@@ -871,7 +871,7 @@ function ParticipantesList({ bolaoId, bolao }: { bolaoId: string; bolao: any }) 
 
   const partesDownload = useMemo(() => prepararJogosBolao(bolao), [bolao]);
 
-  const renderItem = (p: Awaited<ReturnType<typeof listarParticipantesBolao>>["items"][number]) => {
+  const renderItem = (p: Awaited<ReturnType<typeof listarParticipantesBolao>>["items"][number], index: number) => {
     const nomeParticipante = p.comprovante ? (
       <ComprovanteCota
         participante={{ ...p, comprovante: p.comprovante }}
@@ -884,11 +884,11 @@ function ParticipantesList({ bolaoId, bolao }: { bolaoId: string; bolao: any }) 
           className="block max-w-full truncate text-left font-bold underline decoration-primary/50 underline-offset-4 hover:text-primary focus-visible:outline-primary"
           aria-label={`Ver comprovante de ${p.nome_completo}`}
         >
-          {p.nome_completo}
+          {index + 1}. {p.nome_completo}
         </button>
       </ComprovanteCota>
     ) : (
-      <p className="font-bold truncate">{p.nome_completo}</p>
+      <p className="font-bold truncate">{index + 1}. {p.nome_completo}</p>
     );
     const detalhesReserva = (
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[10px] text-muted-foreground">
