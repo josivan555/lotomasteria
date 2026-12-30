@@ -884,11 +884,11 @@ function ParticipantesList({ bolaoId, bolao }: { bolaoId: string; bolao: any }) 
           className="block max-w-full truncate text-left font-bold underline decoration-primary/50 underline-offset-4 hover:text-primary focus-visible:outline-primary"
           aria-label={`Ver comprovante de ${p.nome_completo}`}
         >
-          {index + 1}. {p.nome_completo}
+          {p.nome_completo}
         </button>
       </ComprovanteCota>
     ) : (
-      <p className="font-bold truncate">{index + 1}. {p.nome_completo}</p>
+      <p className="font-bold truncate">{p.nome_completo}</p>
     );
     const detalhesReserva = (
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[10px] text-muted-foreground">
@@ -927,7 +927,7 @@ function ParticipantesList({ bolaoId, bolao }: { bolaoId: string; bolao: any }) 
     if (!isAdmin) {
       return (
       <div key={p.id} className="bolao-list-item flex items-center justify-between gap-3 p-3 sm:p-4">
-          <div className="bolao-avatar">{String(p.nome_completo || "P").trim().charAt(0).toUpperCase()}</div>
+          <div className="bolao-avatar tabular-nums" title={`Participante ${index + 1}`}>{index + 1}</div>
           <div className="flex-1 min-w-0 pr-4">
             {nomeParticipante}
             {detalhesReserva}
@@ -941,7 +941,7 @@ function ParticipantesList({ bolaoId, bolao }: { bolaoId: string; bolao: any }) 
 
     return (
       <div key={p.id} className={`bolao-list-item flex gap-3 p-3 sm:p-4 ${editingId === p.id ? "flex-wrap items-start" : "items-center justify-between"}`}>
-        <div className="bolao-avatar">{String(p.nome_completo || "P").trim().charAt(0).toUpperCase()}</div>
+        <div className="bolao-avatar tabular-nums" title={`Participante ${index + 1}`}>{index + 1}</div>
         <div className="flex-1 min-w-0 pr-4">
           {editingId === p.id ? (
             <div className="space-y-3">
