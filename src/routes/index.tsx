@@ -7,7 +7,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
  */
 
 
-import { Sparkles, BarChart3, Filter, Trophy, Clock, Users, ChevronRight, Search, Home, TicketCheck } from "lucide-react";
+import { CheckCircle2, Sparkles, BarChart3, Filter, Trophy, Clock, Users, ChevronRight, Search, Home, TicketCheck } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
@@ -315,6 +315,7 @@ function Landing() {
                 const dataSorteioObj = new Date(`${b.data_sorteio}T00:00:00`);
                 const dataSorteioPassada = dataSorteioObj < new Date(new Date().setHours(0,0,0,0));
                 const prazoEncerrado = agora > dataPrazo;
+                const conferidoNoHistorico = view === "historico" && bolaoConferidoOficial(b);
                 const esgotado = b.cotas_disponiveis <= 0 || prazoEncerrado || ['encerrado', 'sorteado', 'conferido'].includes(b.status) || dataSorteioPassada;
                 
                 return (
@@ -372,7 +373,12 @@ function Landing() {
                           {b.is_combo ? 'Múltiplos Concursos' : `Concurso ${b.concurso_numero}`}
                         </div>
                         {!esgotado && <ContagemRegressiva prazo={dataPrazo} />}
-                        {(b.status === 'encerrado' || b.status === 'sorteado' || b.status === 'conferido' || dataSorteioPassada || prazoEncerrado) && (
+                        {conferidoNoHistorico ? (
+                          <span className="bolao-ended-pill">
+                            <CheckCircle2 className="h-3.5 w-3.5" />
+                            Conferido
+                          </span>
+                        ) : (b.status === 'encerrado' || b.status === 'sorteado' || b.status === 'conferido' || dataSorteioPassada || prazoEncerrado) && (
                           <span className="bolao-ended-pill">
                             <Clock className="h-3.5 w-3.5" />
                             Encerrado
@@ -516,7 +522,7 @@ function Landing() {
                             </td>
                             <td className="px-4 py-3">
                               <span className={`text-[10px] font-black uppercase px-2 py-0.5 rounded-full ${b.status === 'encerrado' ? 'bg-red-500/10 text-red-500' : 'bg-secondary text-muted-foreground'}`}>
-                                {b.status}
+                                {view === "historico" && bolaoConferidoOficial(b) ? "Conferido" : b.status}
                               </span>
                             </td>
 
